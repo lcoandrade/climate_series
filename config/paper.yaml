@@ -1,0 +1,39 @@
+# Configuration of the article "Understanding air temperature changes in
+# Ecuador in the context of climate change: A 40-year analysis".
+# Every analysis parameter below is the one used to produce the article.
+# For another study, copy this file and change data_dir, output_dir and variables.
+
+data_dir: data/raw                 # NASA POWER daily point files, one per location
+output_dir: results/paper          # results go to <output_dir>/<variable>/
+stations_table: data/stations.csv  # written by "climate-series stations"
+variables: [T2M]                   # any column of the input files (see "climate-series variables")
+period:                            # optional, YYYY-MM-DD; empty uses the whole record
+  start:
+  end:
+
+random_seed: 42                    # fixes the RANSAC fit used by the DFA
+
+grid:                              # spacing of the source grid, used to detect shared cells
+  lat_step: 0.5                    # MERRA-2 (POWER meteorological parameters)
+  lon_step: 0.625
+
+fft:
+  n_periods: 5                     # number of dominant periods kept per station
+
+mstl:
+  n_periods: 3                     # dominant FFT periods passed to MSTL as seasonalities
+  seasonal_deg: 2                  # STL seasonal_deg
+
+hurst:
+  min_level: 3                     # first subdivision level of the subseries scheme
+  rs_fit: poly                     # fitting mode of nolds.hurst_rs (reproduces Table 2 and Figure 4)
+  dfa_fit_exp: RANSAC              # fitting mode of nolds.dfa
+
+lyapunov:
+  n_periods: 3                     # leading FFT periods used as min_tsep
+  include_mean_period: false       # also use the mean of the periods as min_tsep
+  fit: poly
+
+plots:
+  enabled: true
+  format: pdf

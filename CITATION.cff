@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite the article below."
+title: "climate-series: spectral, long-memory, chaos and trend analysis of daily NASA POWER series"
+version: 1.0.0
+license: MIT
+repository-code: "https://github.com/lcoandrade/climate_series"
+url: "https://github.com/lcoandrade/climate_series"
+authors:
+  - family-names: "Oliveira de Andrade"
+    given-names: "Luiz Claudio"
+  - family-names: "Rodríguez-Espinosa"
+    given-names: "Fabián"
+  - family-names: "Tierra"
+    given-names: "Alfonso"
+  - family-names: "Roldán-Segura"
+    given-names: "Dagmar"
+  - family-names: "Sandoval-Zambrano"
+    given-names: "Rebeca"
+preferred-citation:
+  type: article
+  title: "Understanding air temperature changes in Ecuador in the context of climate change: A 40-year analysis"
+  authors:
+    - family-names: "Oliveira de Andrade"
+      given-names: "Luiz Claudio"
+    - family-names: "Rodríguez-Espinosa"
+      given-names: "Fabián"
+    - family-names: "Tierra"
+      given-names: "Alfonso"
+    - family-names: "Roldán-Segura"
+      given-names: "Dagmar"
+    - family-names: "Sandoval-Zambrano"
+      given-names: "Rebeca"
+  journal: "Atmosphere"
+  year: 2026
+  notes: "Under review. Update volume, pages and DOI after publication."

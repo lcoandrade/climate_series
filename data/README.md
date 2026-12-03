@@ -1,0 +1,52 @@
+# Data
+
+## Source
+
+The files in `raw/` were downloaded from the NASA POWER Project
+(Prediction of Worldwide Energy Resources), daily temporal resolution,
+for the period 1984-01-01 to 2024-01-01. Each file holds one city.
+
+| Variable | Description | Unit |
+|---|---|---|
+| T2M | Mean air temperature at 2 m (variable analyzed in the manuscript) | °C |
+| T2M_MAX | Maximum air temperature at 2 m | °C |
+| T2M_MIN | Minimum air temperature at 2 m | °C |
+| RH2M | Relative humidity at 2 m | % |
+| PRECTOTCORR | Bias-corrected precipitation | mm/day |
+| WS2M | Wind speed at 2 m | m/s |
+| WD2M | Wind direction at 2 m | degrees |
+
+Only T2M is used in the analyses. The other variables are kept so that the
+files are identical to the original downloads.
+
+Acknowledgment requested by NASA POWER: *"The data were obtained from the
+National Aeronautics and Space Administration (NASA) Langley Research Center
+(LaRC) Prediction of Worldwide Energy Resource (POWER) Project funded through
+the NASA Earth Science/Applied Science Program."*
+
+## What each file represents
+
+POWER meteorological variables come from the **MERRA-2 reanalysis**, on a
+0.5° × 0.625° grid. A file therefore represents the grid cell that contains
+the city coordinates, not an in situ weather station. The header of each
+file reports the mean elevation of that cell, listed in `stations.csv`
+(`cell_elevation_m`).
+
+Two consequences matter for the interpretation of the results:
+
+1. **Ambato and Riobamba share the same MERRA-2 cell** (`grid_cell`
+   177_162). Their files are identical, so the dataset contains 21
+   independent series, not 22.
+2. **Cell elevation can differ strongly from city elevation** in the Andes
+   and in the Andean foothills. For example, the cell of Tena (Amazon
+   region) has a mean elevation of 2495 m and a mean T2M of 12.6 °C, which
+   corresponds to Andean conditions. Cities in this situation should be
+   interpreted as representing their cell, not the city itself.
+
+## Files
+
+- `raw/*.csv`: original POWER files (15 header lines, then daily values).
+- `stations.csv`: station, physiographic region (added by hand),
+  coordinates, grid cell identifier and elevation, period and mean of each
+  configured variable. Rebuilt by `make stations`, which keeps the region
+  column.
