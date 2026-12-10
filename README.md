@@ -90,9 +90,9 @@ Results are written to `results/paper/T2M/`:
 | `figures/<city>/<city>_lyapunov.pdf` | Lyapunov exponent by period | Figures 6 and 7 |
 | `figures/<city>/<city>_fft.pdf` | Fourier spectrum | |
 
-With `config/paper.yaml`, the summary statistics of Hurst R/S, DFA and
-trend variation match Tables 2 and 4 of the article to the third decimal
-place.
+With `config/paper.yaml`, the summary statistics of Hurst R/S, DFA,
+Lyapunov and trend variation match Tables 2, 3 and 4 of the article to the
+third decimal place.
 
 ## Using other variables or another region
 
@@ -148,8 +148,10 @@ saved after each file, so an interrupted run keeps the files already done.
   where DFA with an ordinary least-squares fit is biased (alpha around 2.2
   on white noise). RANSAC discards that point. If `dfa_fit_exp` is changed
   to `poly`, the last level should be ignored.
-- **Lyapunov periods.** The three leading FFT periods are used as minimum
-  temporal separation. `include_mean_period` also adds their mean.
+- **Lyapunov periods.** The five leading FFT periods and their mean are used
+  as minimum temporal separation, as described in the article. Table 3 is
+  reproduced only with the five periods: with three, the column of maxima
+  differs. Adding the mean period does not change the statistics.
 - **Grid cells.** Each POWER file represents a grid cell, not a weather
   station. Locations in the same cell have identical series and are flagged
   in `stations.csv` (`shared_cell`). In the article data, Ambato and

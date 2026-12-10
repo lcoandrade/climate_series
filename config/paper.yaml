@@ -30,8 +30,8 @@ hurst:
   dfa_fit_exp: RANSAC              # fitting mode of nolds.dfa
 
 lyapunov:
-  n_periods: 3                     # leading FFT periods used as min_tsep
-  include_mean_period: false       # also use the mean of the periods as min_tsep
+  n_periods: 5                     # leading FFT periods used as min_tsep (reproduces Table 3)
+  include_mean_period: true        # also use the mean of the periods, as described in the article
   fit: poly
 
 plots:
