@@ -53,6 +53,9 @@ This repository also holds the data and configuration of the article
 │   ├── article_figures.py   # summary figures of the article
 │   ├── fft_red_noise.py     # test of the FFT peaks against red noise
 │   ├── climate_indices.py   # lagged relation with ENSO (ONI) and the PDO
+│   ├── hurst_short_memory.py  # test of the Hurst and DFA exponents against short memory
+│   ├── sensitivity_checks.py  # MSTL periods, FFT without trend, residuals, Amazonian moisture
+│   ├── trend_checks.py      # trends with a step in 2002, false positives of the tests
 │   └── station_comparison/  # comparison with INAMHI, GHCN-M and NOAA stations
 ├── tests/
 ├── results/                 # outputs (generated, not versioned)
@@ -120,6 +123,24 @@ peaks without the ONI signal. MERRA-2 is forced by observed sea surface
 temperature, so part of the relation with ENSO is expected by construction,
 especially in coastal and island cells.
 
+Exponents above 0.5 can also come from short memory in a finite series. The
+first script below compares them with series simulated by AR(1) and AR(p)
+models. The second repeats the MSTL with the annual and semiannual periods
+only and the FFT without the trend, checks the residuals of the trend tests
+and compares the moisture of the Amazonian cells before and after 2008. The
+third repeats Hurst, DFA and the trend test with a step in January 2002, and
+measures the false positives of the trend tests on simulated series.
+
+```bash
+uv run python scripts/hurst_short_memory.py  # writes hurst_short_memory*.csv, about 12 minutes on 4 cores
+uv run python scripts/sensitivity_checks.py  # writes sensitivity_mstl_fft_residuals.csv, amazon_moisture.csv and mstl.png
+uv run python scripts/trend_checks.py        # writes sensitivity_step_2002.csv and trend_false_positives.csv, about 5 minutes on 10 cores
+```
+
+They use all the processor cores and write to `results/paper/article/`. Use
+`--output` for another folder, and `--simulations 100` for a quick check of
+the first one.
+
 Trend columns of `report.csv`, in °C per decade for temperature:
 
 | Column | Content |
@@ -179,9 +200,18 @@ saved after each file, so an interrupted run keeps the files already done.
   raise the exponents.
 - **Significance of the trends.** The p-value of a regression on the MSTL
   trend is meaningless, since that trend is a smooth curve. The tests in
-  `trends.py` use the monthly anomalies of complete years. On simulated
-  series without trend, the ARFIMA test rejects 6 to 8% of the time at the
-  5% level, so p-values close to 0.05 should be read with caution.
+  `trends.py` use the monthly anomalies of complete years. In 400
+  simulated series without trend for each of five noises
+  (`trend_false_positives.csv`), the ARFIMA test rejects 6 to 8% of the time
+  at the 5% level, so p-values close to 0.05 should be read with caution. The
+  AR(1) test rejects 9 to 13% with short memory and about half of the time
+  with long memory, so it is only valid if the memory is short.
+- **Two maxima of the ARFIMA likelihood.** In some series the likelihood has
+  one maximum with d close to 0 and another with d at its limit (0.495), so
+  the fit starts from 12 points. In Telembi the two are almost equal. The
+  trend is significant in both, but the 95% interval depends on the choice:
+  0.31 to 0.57 °C per decade with d = 0, and 0.15 to 0.78 with d = 0.495,
+  which has the slightly larger likelihood and is the one reported.
 - **Fitting modes of nolds.** The submitted Table 2 is reproduced with
   `hurst_rs(fit="poly")` and `dfa(fit_exp="RANSAC")`. Recent nolds versions
   use RANSAC by default for both, which changes the R/S maxima, so both

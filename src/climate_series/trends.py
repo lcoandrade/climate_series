@@ -10,6 +10,12 @@ by restricted maximum likelihood (REML) under three models:
 - long memory: ARFIMA(1, d, 0), which has AR(1) as the case d = 0;
 - fractional Gaussian noise, as a sensitivity check.
 
+The ARFIMA likelihood can have two maxima, one with d close to 0 and the other
+with d close to its limit, so the fit starts from 12 points. In Telembi
+the two are almost equal (log-likelihoods 523.81 with d = 0 and 523.85 with
+d = 0.495): the trend is significant in both, but the standard error is 0.07
+degC per decade in the first and 0.16 in the second, which is the one reported.
+
 Newey-West errors on the 40 annual means are not used: on simulated
 trendless AR(1) series they reject about 15% of the time at the 5% level.
 
@@ -19,7 +25,7 @@ Slopes are in units of the variable per decade.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -80,9 +86,15 @@ def _gls(y: np.ndarray, X: np.ndarray, acf: np.ndarray) -> tuple[float, float, f
 
 
 def gls_trend(y: np.ndarray, decades: np.ndarray, acf: Callable[..., np.ndarray],
-              starts: list[list[float]], bounds: list[tuple[float, float]]) -> dict:
-    """Trend with correlated noise. The noise parameters are estimated by REML."""
-    X = np.column_stack([np.ones(len(y)), decades - decades.mean()])
+              starts: list[list[list[float]]], bounds: list[tuple[float, float]],
+              covariates: Sequence[np.ndarray] = ()) -> dict:
+    """Trend with correlated noise. The noise parameters are estimated by REML.
+
+    ``starts`` has groups of starting points. The likelihood is maximized from
+    the best point of each group, and the largest maximum is used.
+    ``covariates`` are other terms of the regression, such as steps.
+    """
+    X = np.column_stack([np.ones(len(y)), decades - decades.mean(), *covariates])
 
     def cost(q):
         try:
@@ -90,23 +102,23 @@ def gls_trend(y: np.ndarray, decades: np.ndarray, acf: Callable[..., np.ndarray]
         except np.linalg.LinAlgError:
             return 1e10
 
-    fits = [minimize(cost, s, bounds=bounds, method="L-BFGS-B") for s in starts]
+    fits = [minimize(cost, min(group, key=cost), bounds=bounds, method="L-BFGS-B") for group in starts]
     params = min(fits, key=lambda f: f.fun).x
     _, slope, se = _gls(y, X, acf(len(y), *params))
     return {"slope": slope, "se": se, "p": 2 * stats.norm.sf(abs(slope / se)), "params": params}
 
 
 def ar1_trend(y: np.ndarray, decades: np.ndarray) -> dict:
-    return gls_trend(y, decades, lambda n, phi: arfima_acf(n, phi, 0.0), [[0.6]], [(0.0, 0.99)])
+    return gls_trend(y, decades, lambda n, phi: arfima_acf(n, phi, 0.0), [[[0.6]]], [(0.0, 0.99)])
 
 
-def arfima_trend(y: np.ndarray, decades: np.ndarray) -> dict:
-    return gls_trend(y, decades, arfima_acf, [[0.5, 0.1], [0.2, 0.35]],
-                     [(-0.5, 0.98), (0.0, D_MAX)])
+def arfima_trend(y: np.ndarray, decades: np.ndarray, covariates: Sequence[np.ndarray] = ()) -> dict:
+    starts = [[[phi, d] for phi in (0.0, 0.3, 0.6, 0.8)] for d in (0.0, 0.25, D_MAX)]
+    return gls_trend(y, decades, arfima_acf, starts, [(-0.5, 0.98), (0.0, D_MAX)], covariates)
 
 
 def fgn_trend(y: np.ndarray, decades: np.ndarray) -> dict:
-    return gls_trend(y, decades, fgn_acf, [[0.8]], [(0.5, H_MAX)])
+    return gls_trend(y, decades, fgn_acf, [[[0.6]], [[0.8]], [[0.95]], [[H_MAX]]], [(0.5, H_MAX)])
 
 
 COLUMNS = ["trend_decade", "trend_sen",
