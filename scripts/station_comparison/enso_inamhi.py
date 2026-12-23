@@ -3,7 +3,7 @@
     uv run python scripts/station_comparison/enso_inamhi.py data_dir [--simulations N]
 
 Reads inamhi_power_monthly.csv and inamhi_vs_power.csv, written by
-compare_inamhi.py. Both sources use the same months of 1994-2013. The monthly
+compare_inamhi.py, and the station elevations in inamhi_coordinates.csv. Both sources use the same months of 1994-2013. The monthly
 climatology and the linear trend are removed by regression from the
 temperature and from the Oceanic Nino Index (ONI), over the months available
 at each station. The ONI leads the temperature by 0 to 12 months.
@@ -15,14 +15,24 @@ autocorrelation and correlation between stations are kept.
 The two sources are compared at a fixed lag for each region, the one found in
 the 21 cells of the article in 1984-2023 (climate_indices.py).
 
-Regions: Galapagos; Sierra, when the mean temperature of the station is below
-21 degC (about 1100 m); otherwise Coast or Amazon, west or east of 79 W.
+Regions: Galapagos; Sierra, for stations above 1200 m; below that, Coast or
+Amazon, west or east of the Andes. No station lies between 1100 m (Zaruma) and
+1453 m (Malacatos), so any limit in that interval gives the same regions, and
+79 W separates the lowland stations of the two sides.
 
-Outputs: enso_stations.csv, enso_regions.csv and enso_lags.csv. The regional
-results are repeated without the 1997-98 El Nino.
+The regional results are repeated without the 1997-98 El Nino, with the limit
+of the Sierra at 1000 and 1500 m, without the transition stations (1000 to
+2000 m), and without the stations more than 1000 m above or below the mean
+elevation of their cell. That elevation comes from the POWER API and is kept
+in power_elevation.csv.
+
+Outputs: enso_stations.csv, enso_regions.csv and enso_lags.csv.
 """
 import argparse
+import json
 import sys
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -40,12 +50,20 @@ MONTHS = pd.period_range("1994-01", "2013-12", freq="M")
 EL_NINO_1997 = (MONTHS >= "1997-05") & (MONTHS <= "1998-06")
 
 
-def region(longitude: float, mean_temperature: float) -> str:
+def region(longitude: float, elevation: float, limit: float = 1200) -> str:
     if longitude < -85:
         return "Galapagos"
-    if mean_temperature < 21:
+    if elevation > limit:
         return "Sierra"
     return "Coast" if longitude < -79 else "Amazon"
+
+
+def cell_elevation(site: tuple[float, float]) -> float:
+    """Mean elevation (m) of the POWER cell that contains the latitude and longitude."""
+    url = ("https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=T2M&community=AG"
+           f"&latitude={site[0]:.4f}&longitude={site[1]:.4f}&format=JSON")
+    with urllib.request.urlopen(url, timeout=60) as answer:
+        return json.load(answer)["geometry"]["coordinates"][2]
 
 
 def surrogates(index: pd.Series, simulations: int, seed: int = 42) -> np.ndarray:
@@ -126,19 +144,37 @@ if __name__ == "__main__":
     pairs["month"] = pairs.month.dt.to_period("M")
     wide = {k: pairs.pivot(index="month", columns="code", values=k).reindex(MONTHS) for k in ("station", "power")}
     sites = pd.read_csv(args.data_dir / "inamhi_vs_power.csv").set_index("code").loc[wide["station"].columns]
-    regions = [region(lon, t) for lon, t in zip(sites.longitude, wide["station"].mean())]
+    elevation = pd.read_csv(args.data_dir / "inamhi_coordinates.csv").set_index("code").elevation.loc[sites.index]
+    cells = args.data_dir / "power_elevation.csv"
+    if not cells.exists():
+        with ThreadPoolExecutor(4) as pool:
+            found = list(pool.map(cell_elevation, zip(sites.latitude, sites.longitude)))
+        pd.DataFrame({"code": sites.index, "cell_elevation": found}).to_csv(cells, index=False)
+    gap = elevation - pd.read_csv(cells).set_index("code").cell_elevation.loc[sites.index]
+
     index = surrogates(read_oni(ROOT / "data/indices/oni.ascii.txt"), args.simulations)
+    everything = np.ones(len(sites), bool)
     results = []
-    for label, keep in (("1994-2013", np.ones(len(MONTHS), bool)), ("without 1997-98", ~EL_NINO_1997)):
-        station, power = (np.where(keep[:, None], wide[k].to_numpy(), np.nan) for k in ("station", "power"))
-        table, by_region, lags = analyze(station, power, regions, index)
-        by_region.insert(0, "months", label)
-        results.append(by_region)
-        if label == "1994-2013":
-            table.insert(0, "code", sites.index)
-            table.insert(1, "name", sites.station.to_numpy())
-            table.round(4).to_csv(args.data_dir / "enso_stations.csv", index=False)
-            lags.round(4).to_csv(args.data_dir / "enso_lags.csv", index=False)
+    for label, limit, chosen in (("all stations", 1200, everything),
+                                 ("Sierra above 1000 m", 1000, everything),
+                                 ("Sierra above 1500 m", 1500, everything),
+                                 ("without 1000-2000 m", 1200, ~elevation.between(1000, 2000).to_numpy()),
+                                 ("within 1000 m of the cell", 1200, (gap.abs() <= 1000).to_numpy())):
+        regions = [region(lon, z, limit) for lon, z in zip(sites.longitude[chosen], elevation[chosen])]
+        for months, keep in (("1994-2013", np.ones(len(MONTHS), bool)), ("without 1997-98", ~EL_NINO_1997)):
+            station, power = (np.where(keep[:, None], wide[k].to_numpy()[:, chosen], np.nan) for k in ("station", "power"))
+            table, by_region, lags = analyze(station, power, regions, index)
+            by_region.insert(0, "months", months)
+            by_region.insert(0, "grouping", label)
+            results.append(by_region)
+            if len(results) == 1:
+                table.insert(0, "code", sites.index)
+                table.insert(1, "name", sites.station.to_numpy())
+                table.insert(2, "elevation", elevation.to_numpy())
+                table.insert(3, "elevation_above_cell", gap.to_numpy())
+                table.round(4).to_csv(args.data_dir / "enso_stations.csv", index=False)
+                lags.round(4).to_csv(args.data_dir / "enso_lags.csv", index=False)
     results = pd.concat(results)
     results.round(4).to_csv(args.data_dir / "enso_regions.csv", index=False)
-    print(results.round(3).T.to_string())
+    print(results[["grouping", "months", "region", "stations", "station_slope", "power_slope",
+                   "difference_slope", "difference_p"]].round(3).to_string(index=False))

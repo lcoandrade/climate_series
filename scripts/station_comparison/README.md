@@ -9,7 +9,7 @@ here use `data/station_comparison/`, which git ignores.
 |---|---|---|
 | `extract_inamhi_yearbooks.py` | Yearbook PDFs, named `YYYY.pdf`, from [INAMHI](https://servicios.inamhi.gob.ec/anuarios-metereologicos/) | `inamhi_monthly.csv`, `inamhi_coordinates.csv` |
 | `compare_inamhi.py` | The two files above; POWER is read from the public NASA bucket | `inamhi_vs_power.csv` (paired comparison of trends and of the change in 2002), `inamhi_power_monthly.csv` |
-| `enso_inamhi.py` | The two files above and `data/indices/oni.ascii.txt` | `enso_stations.csv`, `enso_regions.csv`, `enso_lags.csv` |
+| `enso_inamhi.py` | The files above, `data/indices/oni.ascii.txt` and the elevation of the cells, from the POWER API | `enso_stations.csv`, `enso_regions.csv`, `enso_lags.csv` |
 | `convert_ghcnm.py` | Extracted `qcu` and `qcf` archives of [GHCN-M v4](https://www.ncei.noaa.gov/pub/data/ghcn/v4/) | `ghcnm_ecuador.csv` |
 | `compare_ghcnm.py` | The file above and `data/raw/puyo.csv` | `ghcnm_trends.csv` (trends of the long records) and the Puyo comparison |
 | `download_noaa_hourly.py` | Downloads NOAA Global Hourly itself | `noaa_temperature.csv.gz`, `noaa_stations.csv`, `noaa_coverage.csv` |
@@ -31,6 +31,14 @@ uv run python scripts/station_comparison/download_noaa_hourly.py $D
 uv run --group stations python scripts/station_comparison/compare_noaa.py $D
 uv run python scripts/article_figures.py      # figures, after "make run"
 ```
+
+## Regions of the stations
+
+`enso_inamhi.py` groups the stations by the elevation in the yearbooks (Sierra
+above 1200 m) and, below that, by the side of the Andes. It repeats the
+regional results with limits of 1000 and 1500 m, without the stations between
+1000 and 2000 m, and without those more than 1000 m above or below the mean
+elevation of their cell.
 
 ## Limitations
 

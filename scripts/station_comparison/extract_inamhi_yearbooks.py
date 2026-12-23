@@ -35,7 +35,7 @@ def triplet(toks, xs):
 
 # "M001  INGUINCHO  0° 15' 30" N  78° 24' 3" W" in the list of stations
 COORDINATES = re.compile(r"\s*(M\w{3,4})\s+\S.*?(\d+)\s*[°º]\s*(\d+)\s*'\s*(\d+)\s*\"\s*([NS])"
-                         r"\s+(\d+)\s*[°º]\s*(\d+)\s*'\s*(\d+)\s*\"\s*W")
+                         r"\s+(\d+)\s*[°º]\s*(\d+)\s*'\s*(\d+)\s*\"\s*W\s+(\d+)\b")
 
 def normalize(code):
     """Some yearbooks write M001 as M0001."""
@@ -45,7 +45,7 @@ def pdf_text(pdf):
     return subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, check=True).stdout.decode("utf8", "replace")
 
 def coordinates(texts):
-    """Decimal coordinates. The first text that has a station is used."""
+    """Decimal coordinates and elevation in m. The first text that has a station is used."""
     found = {}
     for text in texts:
         for l in text.split("\n"):
@@ -53,8 +53,8 @@ def coordinates(texts):
             if m and m[1] not in found:
                 d = [int(m[i]) for i in (2, 3, 4, 6, 7, 8)]
                 found[m[1]] = ((d[0] + d[1] / 60 + d[2] / 3600) * (1 if m[5] == "N" else -1),
-                               -(d[3] + d[4] / 60 + d[5] / 3600))
-    return pd.DataFrame([(c, *xy) for c, xy in found.items()], columns=["code", "latitude", "longitude"])
+                               -(d[3] + d[4] / 60 + d[5] / 3600), int(m[9]))
+    return pd.DataFrame([(c, *xy) for c, xy in found.items()], columns=["code", "latitude", "longitude", "elevation"])
 
 def extract(pdf):
     text = pdf_text(pdf)
