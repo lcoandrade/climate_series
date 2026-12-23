@@ -18,3 +18,6 @@ results/
 
 # Local scratch
 _to_delete/
+
+# Station records, not redistributed (see scripts/station_comparison/README.md)
+data/station_comparison/

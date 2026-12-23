@@ -48,6 +48,9 @@ This repository also holds the data and configuration of the article
 │   ├── stations.py          # table of input files
 │   ├── config.py            # reading of the configuration
 │   └── cli.py               # command line interface
+├── scripts/
+│   ├── article_figures.py   # summary figures of the article
+│   └── station_comparison/  # comparison with INAMHI, GHCN-M and NOAA stations
 ├── tests/
 ├── results/                 # outputs (generated, not versioned)
 ├── Makefile

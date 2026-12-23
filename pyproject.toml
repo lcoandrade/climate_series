@@ -32,6 +32,11 @@ Repository = "https://github.com/lcoandrade/climate_series"
 
 [dependency-groups]
 dev = ["pytest>=7"]
+stations = [
+    "s3fs>=2026.9.0",
+    "xarray>=2026.12.0",
+    "zarr>=3.4.2",
+]
 
 [project.scripts]
 climate-series = "climate_series.cli:main"
