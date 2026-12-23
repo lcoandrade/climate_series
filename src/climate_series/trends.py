@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from scipy.linalg import cho_factor, cho_solve, toeplitz
-from scipy.optimize import minimize
+from scipy.optimize import minimize, minimize_scalar
 from scipy.special import gammaln
 
 log = logging.getLogger(__name__)
@@ -118,7 +118,25 @@ def arfima_trend(y: np.ndarray, decades: np.ndarray, covariates: Sequence[np.nda
 
 
 def fgn_trend(y: np.ndarray, decades: np.ndarray) -> dict:
-    return gls_trend(y, decades, fgn_acf, [[[0.6]], [[0.8]], [[0.95]], [[H_MAX]]], [(0.5, H_MAX)])
+    """Trend with fractional Gaussian noise.
+
+    The likelihood is almost flat in H near its limit, where a gradient search
+    can stop at the limit, depending on the machine. H is therefore searched on
+    a grid and refined between the neighbors of the best point.
+    """
+    X = np.column_stack([np.ones(len(y)), decades - decades.mean()])
+
+    def cost(h):
+        return -_gls(y, X, fgn_acf(len(y), h))[0]
+
+    grid = np.append(np.arange(0.5, 0.985, 0.02), H_MAX)
+    values = [cost(h) for h in grid]
+    k = int(np.argmin(values))
+    fit = minimize_scalar(cost, bounds=(grid[max(k - 1, 0)], grid[min(k + 1, len(grid) - 1)]),
+                          method="bounded", options={"xatol": 1e-6})
+    hurst = fit.x if fit.fun < values[k] else grid[k]
+    _, slope, se = _gls(y, X, fgn_acf(len(y), hurst))
+    return {"slope": slope, "se": se, "p": 2 * stats.norm.sf(abs(slope / se)), "params": np.array([hurst])}
 
 
 COLUMNS = ["trend_decade", "trend_sen",

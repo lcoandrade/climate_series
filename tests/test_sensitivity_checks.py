@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.linalg import toeplitz
 
-from climate_series.trends import D_MAX, _gls, arfima_acf, trend_tests
+from climate_series.trends import D_MAX, H_MAX, _gls, arfima_acf, fgn_acf, fgn_trend, trend_tests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -47,6 +47,16 @@ def test_arfima_fit_finds_the_largest_likelihood():
                 for a in np.arange(-0.4, 0.97, 0.1) for b in (0, 0.1, 0.2, 0.3, 0.4, D_MAX)]
         assert abs(found[1] - d) < 0.005
         assert _gls(y, X, arfima_acf(len(y), *found))[0] > max(grid) - 1e-6
+
+
+def test_fgn_fit_does_not_stop_at_the_limit():
+    """The likelihood of Ibarra is almost flat between its maximum, H = 0.973, and the limit, 0.995."""
+    y, decades = monthly_anomalies(load_variable(ROOT / "data/raw/ibarra.csv", "T2M").T2M)
+    X = np.column_stack([np.ones(len(y)), decades - decades.mean()])
+    fit = fgn_trend(y, decades)
+    grid = [_gls(y, X, fgn_acf(len(y), h))[0] for h in np.append(np.arange(0.9, 0.995, 0.005), H_MAX)]
+    assert abs(fit["params"][0] - 0.973) < 0.001 and abs(fit["p"] - 0.0325) < 0.001
+    assert _gls(y, X, fgn_acf(len(y), *fit["params"]))[0] > max(grid)
 
 
 def test_moisture_means():

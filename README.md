@@ -212,6 +212,11 @@ saved after each file, so an interrupted run keeps the files already done.
   trend is significant in both, but the 95% interval depends on the choice:
   0.31 to 0.57 °C per decade with d = 0, and 0.15 to 0.78 with d = 0.495,
   which has the slightly larger likelihood and is the one reported.
+- **FGN test near the limit of H.** With fractional Gaussian noise, 9 of the 21
+  cells have p < 0.05, but this count is sensitive to H. The likelihood is
+  almost flat close to the limit (0.995): in Ibarra the maximum is at H = 0.973
+  (p = 0.033), and H = 0.995 has a log-likelihood only 0.24 smaller and
+  p = 0.050. Ambato and Latacunga also lose significance at the limit.
 - **Fitting modes of nolds.** The submitted Table 2 is reproduced with
   `hurst_rs(fit="poly")` and `dfa(fit_exp="RANSAC")`. Recent nolds versions
   use RANSAC by default for both, which changes the R/S maxima, so both
