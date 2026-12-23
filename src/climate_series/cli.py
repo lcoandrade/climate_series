@@ -2,6 +2,7 @@
 
     climate-series run --config config/paper.yaml       # all analyses
     climate-series stations --config config/paper.yaml  # table of input files
+    climate-series map --config config/paper.yaml       # map of the locations and grid cells
     climate-series variables --config config/paper.yaml # variables available in the files
 """
 from __future__ import annotations
@@ -34,7 +35,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--verbose", action="store_true", help="show warnings of the libraries")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    run = sub.add_parser("run", help="run FFT, MSTL, Hurst/DFA and Lyapunov for every file")
+    run = sub.add_parser("run", help="run all the analyses for every file")
     run.add_argument("--config", required=True)
     run.add_argument("--stations", nargs="*", help="process only these files (names without .csv)")
     run.add_argument("--variables", nargs="*", help="override the variables of the configuration")
@@ -46,6 +47,9 @@ def main(argv: list[str] | None = None) -> None:
 
     st = sub.add_parser("stations", help="write the table of input files")
     st.add_argument("--config", required=True)
+
+    mp = sub.add_parser("map", help="draw the locations and their grid cells")
+    mp.add_argument("--config", required=True)
 
     var = sub.add_parser("variables", help="list the variables available in the input files")
     var.add_argument("--config", required=True)
@@ -72,6 +76,14 @@ def main(argv: list[str] | None = None) -> None:
         table = station_table(cfg.data_dir, cfg["variables"], g["lat_step"], g["lon_step"], target)
         table.to_csv(target, index=False)
         print(table.to_string(index=False))
+
+    elif args.cmd == "map":
+        from .map import station_map
+        g = cfg["grid"]
+        target = cfg.output_dir / f"map.{cfg['plots']['format']}"
+        station_map(cfg.resolve(cfg["stations_table"]), cfg.resolve(cfg["map"]["outlines"]),
+                    g["lat_step"], g["lon_step"], target)
+        print(target)
 
     elif args.cmd == "variables":
         from .io import list_stations, read_metadata

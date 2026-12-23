@@ -46,6 +46,9 @@ Two consequences matter for the interpretation of the results:
 ## Files
 
 - `raw/*.csv`: original POWER files (15 header lines, then daily values).
+- `map/countries.geojson`: outlines of Ecuador, Colombia and Peru, from the
+  country layer distributed with QGIS, derived from Natural Earth (public domain)
+  (`world_map.gpkg`). Used only to draw the map.
 - `stations.csv`: station, physiographic region (added by hand),
   coordinates, grid cell identifier and elevation, period and mean of each
   configured variable. Rebuilt by `make stations`, which keeps the region

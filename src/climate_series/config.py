@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-REQUIRED = ["data_dir", "output_dir", "variables", "fft", "mstl", "hurst", "lyapunov", "plots"]
+REQUIRED = ["data_dir", "output_dir", "variables", "fft", "mstl", "hurst", "lyapunov", "plots", "grid"]
 
 
 @dataclass

@@ -1,4 +1,4 @@
-.PHONY: install test variables stations run run-fast run-test clean
+.PHONY: install test variables stations map run run-fast run-test clean
 
 CONFIG ?= config/paper.yaml
 
@@ -17,7 +17,11 @@ variables:
 stations:
 	uv run climate-series stations --config $(CONFIG)
 
-# All analyses. The Lyapunov step takes most of the time.
+# Map of the locations and their grid cells
+map:
+	uv run climate-series map --config $(CONFIG)
+
+# All analyses. The Lyapunov exponent runs only if enabled in the configuration.
 run:
 	uv run climate-series run --config $(CONFIG)
 

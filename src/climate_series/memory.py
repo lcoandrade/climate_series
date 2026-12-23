@@ -23,6 +23,22 @@ class MemoryResult:
         }
 
 
+def remove_cycle_and_trend(x: np.ndarray, days: np.ndarray, harmonics: int = 3,
+                           year: float = 365.2425) -> np.ndarray:
+    """Residuals of a joint least-squares fit of the annual cycle and a linear trend.
+
+    Both create apparent memory: the annual cycle bends the R/S and DFA
+    fluctuation functions around 365 days, and a trend raises the exponents.
+    ``days`` is the time of each value in days, so gaps are allowed. The
+    cycle is described by ``harmonics`` sine and cosine pairs.
+    """
+    x, t = np.asarray(x, dtype=float), np.asarray(days, dtype=float)
+    w = 2 * np.pi * t / year
+    design = np.column_stack([np.ones(len(x)), t / year]
+                             + [f(k * w) for k in range(1, harmonics + 1) for f in (np.sin, np.cos)])
+    return x - design @ np.linalg.lstsq(design, x, rcond=None)[0]
+
+
 def subseries_sizes(n: int, min_level: int = 3) -> tuple[np.ndarray, list[np.ndarray]]:
     """Subseries sizes of Equation (3) of the manuscript.
 

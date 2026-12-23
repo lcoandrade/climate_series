@@ -1,4 +1,4 @@
-"""End-to-end processing: FFT, MSTL, Hurst/DFA and Lyapunov for each station.
+"""End-to-end processing: FFT, MSTL, trend tests, Hurst/DFA and, optionally, Lyapunov.
 
 Each configured variable is processed for every file in the data folder.
 Results go to ``<output_dir>/<variable>/``.
@@ -16,14 +16,16 @@ from . import plots
 from .chaos import lyapunov
 from .config import Config
 from .decomposition import decompose
-from .io import list_stations, load_variable
-from .memory import long_term_memory
+from .io import list_stations, load_variable, read_metadata
+from .memory import long_term_memory, remove_cycle_and_trend
 from .spectral import dominant_periods, spectrum
+from .stations import grid_cell
+from .trends import trend_tests
 
 log = logging.getLogger(__name__)
 
 SUMMARY_COLUMNS = ["hurst_rs_max", "hurst_rs_min", "alpha_dfa_max", "alpha_dfa_min",
-                   "lyap_max", "lyap_min", "trend_variation"]
+                   "lyap_max", "lyap_min", "trend_variation", "trend_decade"]
 
 
 def run_station(path: Path, variable: str, cfg: Config, out: Path,
@@ -32,6 +34,7 @@ def run_station(path: Path, variable: str, cfg: Config, out: Path,
     fig_dir = out / "figures" / name
     fmt = cfg["plots"]["format"]
 
+    meta, g = read_metadata(path), cfg["grid"]
     period = cfg.get("period") or {}
     data = load_variable(path, variable, period.get("start"), period.get("end"))
     x = data[variable].to_numpy()
@@ -48,15 +51,20 @@ def run_station(path: Path, variable: str, cfg: Config, out: Path,
         log.warning("%s: periods longer than half the series removed from MSTL", name)
     trend = decompose(data[variable], mstl_periods, cfg["mstl"]["seasonal_deg"])
 
-    # Step 3: long-term memory (Hurst R/S and DFA)
+    # Significance of the trend, from the data and not from the smooth MSTL trend
+    tests = trend_tests(data[variable])
+
+    # Step 3: long-term memory (Hurst R/S and DFA), without annual cycle and trend
     h = cfg["hurst"]
-    mem = long_term_memory(x, h["min_level"], h["dfa_fit_exp"],
+    days = (data.index - data.index[0]).days.to_numpy()
+    x_mem = remove_cycle_and_trend(x, days, h["harmonics"]) if h["remove_cycle_and_trend"] else x
+    mem = long_term_memory(x_mem, h["min_level"], h["dfa_fit_exp"],
                            seed=cfg.get("random_seed"), rs_fit=h["rs_fit"])
 
     # Step 4: maximal Lyapunov exponent
     lyap = None
-    if not skip_lyapunov:
-        lc = cfg["lyapunov"]
+    lc = cfg["lyapunov"]
+    if lc["enabled"] and not skip_lyapunov:
         lyap = lyapunov(x, periods[: lc["n_periods"]], lc["include_mean_period"], lc["fit"])
 
     if cfg["plots"]["enabled"]:
@@ -77,6 +85,7 @@ def run_station(path: Path, variable: str, cfg: Config, out: Path,
 
     return {
         "station": name,
+        "grid_cell": grid_cell(meta.latitude, meta.longitude, g["lat_step"], g["lon_step"]),
         "variable": variable,
         "periods": " ".join(map(str, periods)),
         **{k: round(v, 4) for k, v in mem.summary.items()},
@@ -89,7 +98,14 @@ def run_station(path: Path, variable: str, cfg: Config, out: Path,
         "trend_variation": round(trend.variation, 3),
         "trend_slope_per_day": trend.slope_per_day,
         "trend_r2": round(trend.rvalue ** 2, 3),
+        **{k: round(v, 4) for k, v in tests.items()},
     }
+
+
+def summarize(report: pd.DataFrame) -> pd.DataFrame:
+    """Statistics over the distinct series: files of the same grid cell count once."""
+    distinct = report.drop_duplicates("grid_cell")
+    return distinct[SUMMARY_COLUMNS].agg(["max", "min", "mean", "std"]).round(4)
 
 
 def run_all(cfg: Config, stations: list[str] | None = None,
@@ -110,6 +126,6 @@ def run_all(cfg: Config, stations: list[str] | None = None,
             log.info("%s %s finished in %.0f s", p.stem, variable, time.time() - t0)
             pd.DataFrame(rows).to_csv(out / "report.csv", index=False)  # saved after each station
         report = pd.DataFrame(rows)
-        report[SUMMARY_COLUMNS].agg(["max", "min", "mean", "std"]).round(4).to_csv(out / "summary.csv")
+        summarize(report).to_csv(out / "summary.csv")
         reports.append(report)
     return pd.concat(reports, ignore_index=True)

@@ -10,9 +10,10 @@ For each input file and each configured variable, the pipeline applies:
 | Method | What it measures | Module |
 |---|---|---|
 | Fast Fourier transform (FFT) | Dominant periods of the series | `spectral.py` |
-| Hurst R/S and DFA | Long-term memory (persistence) | `memory.py` |
-| Maximal Lyapunov exponent (Rosenstein) | Sensitivity to initial conditions | `chaos.py` |
+| Hurst R/S and DFA, without annual cycle and linear trend | Long-term memory (persistence) | `memory.py` |
 | MSTL + linear regression | Trend over the whole record | `decomposition.py` |
+| Generalized least squares with AR(1) and ARFIMA(1, d, 0) noise | Significance of the trend under short and long memory | `trends.py` |
+| Maximal Lyapunov exponent (Rosenstein), optional | Sensitivity to initial conditions | `chaos.py` |
 
 The code does not depend on the variable, the region or the country. All
 of that is defined in a YAML configuration file and in the data folder.
@@ -31,6 +32,7 @@ This repository also holds the data and configuration of the article
 │   └── paper.yaml           # configuration of the article
 ├── data/
 │   ├── raw/                 # NASA POWER daily point files (input of the pipeline)
+│   ├── map/                 # country outlines used by the map
 │   ├── stations.csv         # coordinates, grid cell and region of each file
 │   └── README.md            # provenance and limitations of the data
 ├── src/climate_series/
@@ -38,7 +40,9 @@ This repository also holds the data and configuration of the article
 │   ├── spectral.py          # FFT
 │   ├── decomposition.py     # MSTL and trend regression
 │   ├── memory.py            # Hurst R/S and DFA
-│   ├── chaos.py             # Lyapunov exponent
+│   ├── trends.py            # significance of the trends
+│   ├── chaos.py             # Lyapunov exponent (disabled in the revised article)
+│   ├── map.py               # map of the locations and grid cells
 │   ├── plots.py             # figures
 │   ├── pipeline.py          # processing of each file and variable
 │   ├── stations.py          # table of input files
@@ -69,30 +73,41 @@ make test
 
 ```bash
 make run-test         # whole pipeline on 1984 only, about 1 minute (checks the installation)
-make run              # all analyses, including the Lyapunov exponent
-make run-fast         # without the Lyapunov exponent
+make run              # all analyses
+make map              # map of the cities and their grid cells
 ```
 
 `run-test` writes to `results/test/`. Its numbers are not meaningful,
 since one year is too short for the methods: periods that do not fit in
-the shortened series are left out of MSTL and of the Lyapunov exponent,
-with a warning.
+the shortened series are left out of MSTL,
+with a warning, and the trend tests are skipped.
+
+The configuration is that of the revised article. The version first
+submitted, which reproduces its Tables 2, 3 and 4, is in the tag
+`submitted-atmosphere` (`git checkout submitted-atmosphere`).
 
 Results are written to `results/paper/T2M/`:
 
-| File | Content | Article |
-|---|---|---|
-| `report.csv` | One row per city: FFT periods, Hurst, DFA, Lyapunov, trend | Tables 1 to 4 |
-| `summary.csv` | Maximum, minimum, mean and standard deviation over the cities | Tables 2, 3 and 4 |
-| `figures/<city>/<city>_mstl.pdf` | MSTL decomposition | Figure 8 (Ambato) |
-| `figures/<city>/<city>_regression.pdf` | Regression of the trend | Figure 9 (Ambato) |
-| `figures/<city>/<city>_hurst_rs.pdf`, `_hurst_dfa.pdf` | Exponent by subdivision level | Figures 4 and 5 |
-| `figures/<city>/<city>_lyapunov.pdf` | Lyapunov exponent by period | Figures 6 and 7 |
-| `figures/<city>/<city>_fft.pdf` | Fourier spectrum | |
+| File | Content |
+|---|---|
+| `report.csv` | One row per city: FFT periods, Hurst, DFA, trend and its significance |
+| `summary.csv` | Maximum, minimum, mean and standard deviation over the distinct grid cells |
+| `figures/<city>/<city>_mstl.pdf` | MSTL decomposition |
+| `figures/<city>/<city>_regression.pdf` | Regression of the MSTL trend |
+| `figures/<city>/<city>_hurst_rs.pdf`, `_hurst_dfa.pdf` | Exponent by subdivision level |
+| `figures/<city>/<city>_fft.pdf` | Fourier spectrum |
 
-With `config/paper.yaml`, the summary statistics of Hurst R/S, DFA,
-Lyapunov and trend variation match Tables 2, 3 and 4 of the article to the
-third decimal place.
+The map is written to `results/paper/map.pdf`.
+
+Trend columns of `report.csv`, in °C per decade for temperature:
+
+| Column | Content |
+|---|---|
+| `trend_decade`, `trend_sen` | Ordinary and Theil-Sen slopes of the annual means |
+| `trend_short_*`, `trend_p_short`, `noise_ar1_phi` | Slope, 95% interval and p-value with AR(1) noise |
+| `trend_long_*`, `trend_p_long`, `noise_phi`, `noise_d` | The same with ARFIMA(1, d, 0) noise |
+| `trend_p_fgn`, `noise_fgn_h` | p-value and Hurst exponent with fractional Gaussian noise |
+| `trend_begin` to `trend_r2` | Regression of the MSTL trend, descriptive only |
 
 ## Using other variables or another region
 
@@ -116,7 +131,7 @@ configuration:
 
 ```bash
 uv run climate-series run --config config/paper.yaml --variables RH2M PRECTOTCORR
-uv run climate-series run --config config/paper.yaml --stations quito cuenca --skip-lyapunov
+uv run climate-series run --config config/paper.yaml --stations quito cuenca
 uv run climate-series run --config config/paper.yaml --start 1990-01-01 --end 2009-12-31 --output results/1990_2009
 ```
 
@@ -128,8 +143,7 @@ rebuilt.
 
 ## Running time
 
-FFT, MSTL, Hurst and DFA take about 45 s per file and variable on a
-laptop. The Lyapunov exponent is much slower, because Rosenstein's
+All analyses take about one minute per file and variable on a laptop. The Lyapunov exponent is much slower, because Rosenstein's
 algorithm compares every pair of points of the series. `report.csv` is
 saved after each file, so an interrupted run keeps the files already done.
 
@@ -138,7 +152,16 @@ saved after each file, so an interrupted run keeps the files already done.
 - **Input files.** The header length of POWER files is detected, since it
   changes with the number of parameters requested. The missing value code
   (-999) is converted to NaN and removed only from the analyzed variable.
-- **Fitting modes of nolds.** Table 2 is reproduced with
+- **Annual cycle and trend.** Hurst R/S and DFA are applied to the residuals
+  of a joint fit of a linear trend and three annual harmonics
+  (`remove_cycle_and_trend`). Steps in the series are not removed and can
+  raise the exponents.
+- **Significance of the trends.** The p-value of a regression on the MSTL
+  trend is meaningless, since that trend is a smooth curve. The tests in
+  `trends.py` use the monthly anomalies of complete years. On simulated
+  series without trend, the ARFIMA test rejects 6 to 8% of the time at the
+  5% level, so p-values close to 0.05 should be read with caution.
+- **Fitting modes of nolds.** The submitted Table 2 is reproduced with
   `hurst_rs(fit="poly")` and `dfa(fit_exp="RANSAC")`. Recent nolds versions
   use RANSAC by default for both, which changes the R/S maxima, so both
   modes are set explicitly in the configuration.
@@ -149,13 +172,13 @@ saved after each file, so an interrupted run keeps the files already done.
   on white noise). RANSAC discards that point. If `dfa_fit_exp` is changed
   to `poly`, the last level should be ignored.
 - **Lyapunov periods.** The five leading FFT periods and their mean are used
-  as minimum temporal separation, as described in the article. Table 3 is
-  reproduced only with the five periods: with three, the column of maxima
-  differs. Adding the mean period does not change the statistics.
+  as minimum temporal separation. The analysis is disabled in
+  `config/paper.yaml` (`lyapunov: enabled`), because it is not part of the
+  revised article.
 - **Grid cells.** Each POWER file represents a grid cell, not a weather
   station. Locations in the same cell have identical series and are flagged
   in `stations.csv` (`shared_cell`). In the article data, Ambato and
-  Riobamba share a cell. See `data/README.md`.
+  Riobamba share a cell and count once in `summary.csv`. See `data/README.md`.
 
 ## Citation
 

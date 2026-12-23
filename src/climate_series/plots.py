@@ -80,10 +80,11 @@ def mstl(trend: TrendResult, path: Path, fmt: str) -> None:
 
 
 def regression(trend: TrendResult, variable: str, station: str, path: Path, fmt: str) -> None:
+    """MSTL trend and its regression line. The p-value of this regression is not
+    shown, because the MSTL trend is a smooth curve (see ``trends.py``)."""
     y = trend.decomposition.trend.to_numpy()
     x = np.arange(len(y))
-    label = (f"linear regression:\nSlope:{trend.slope_per_day:.2e}\nR-value:{trend.rvalue:.2e}"
-             f"\nP-value:{trend.pvalue:.2e}\nStd error:{trend.stderr:.2e}")
+    label = (f"linear regression:\nSlope:{trend.slope_per_day:.2e}\nR-value:{trend.rvalue:.2e}")
     fig, ax = plt.subplots(figsize=(10, 6))
     ax.plot(x, x * trend.slope_per_day + trend.intercept, color="r", label=label)
     ax.plot(x, y, color="b", label="Trend")

@@ -1,6 +1,7 @@
 # Configuration of the article "Understanding air temperature changes in
 # Ecuador in the context of climate change: A 40-year analysis".
-# Every analysis parameter below is the one used to produce the article.
+# Every analysis parameter below is the one used in the revised article. The
+# version first submitted is in the git tag "submitted-atmosphere".
 # For another study, copy this file and change data_dir, output_dir and variables.
 
 data_dir: data/raw                 # NASA POWER daily point files, one per location
@@ -26,13 +27,19 @@ mstl:
 
 hurst:
   min_level: 3                     # first subdivision level of the subseries scheme
-  rs_fit: poly                     # fitting mode of nolds.hurst_rs (reproduces Table 2 and Figure 4)
+  rs_fit: poly                     # fitting mode of nolds.hurst_rs
   dfa_fit_exp: RANSAC              # fitting mode of nolds.dfa
+  remove_cycle_and_trend: true     # remove annual cycle and linear trend before R/S and DFA
+  harmonics: 3                     # sine and cosine pairs describing the annual cycle
 
-lyapunov:
-  n_periods: 5                     # leading FFT periods used as min_tsep (reproduces Table 3)
-  include_mean_period: true        # also use the mean of the periods, as described in the article
+lyapunov:                          # not part of the revised article
+  enabled: false
+  n_periods: 5                     # leading FFT periods used as min_tsep
+  include_mean_period: true        # also use the mean of the periods
   fit: poly
+
+map:
+  outlines: data/map/countries.geojson
 
 plots:
   enabled: true
