@@ -32,6 +32,7 @@ This repository also holds the data and configuration of the article
 │   └── paper.yaml           # configuration of the article
 ├── data/
 │   ├── raw/                 # NASA POWER daily point files (input of the pipeline)
+│   ├── indices/             # ONI and PDO, from NOAA
 │   ├── map/                 # country outlines used by the map
 │   ├── stations.csv         # coordinates, grid cell and region of each file
 │   └── README.md            # provenance and limitations of the data
@@ -51,6 +52,7 @@ This repository also holds the data and configuration of the article
 ├── scripts/
 │   ├── article_figures.py   # summary figures of the article
 │   ├── fft_red_noise.py     # test of the FFT peaks against red noise
+│   ├── climate_indices.py   # lagged relation with ENSO (ONI) and the PDO
 │   └── station_comparison/  # comparison with INAMHI, GHCN-M and NOAA stations
 ├── tests/
 ├── results/                 # outputs (generated, not versioned)
@@ -109,7 +111,14 @@ ARFIMA(1, d, 0) noise, in a few seconds, by
 
 ```bash
 uv run python scripts/fft_red_noise.py       # writes fft_*.csv to results/paper/article/
+uv run python scripts/climate_indices.py     # writes indices_*.csv to the same folder
 ```
+
+The second script correlates the monthly anomalies with the ONI and the PDO at
+lags of 0 to 12 months, by cell and by region, and repeats the test of the FFT
+peaks without the ONI signal. MERRA-2 is forced by observed sea surface
+temperature, so part of the relation with ENSO is expected by construction,
+especially in coastal and island cells.
 
 Trend columns of `report.csv`, in °C per decade for temperature:
 

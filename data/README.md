@@ -46,6 +46,12 @@ Two consequences matter for the interpretation of the results:
 ## Files
 
 - `raw/*.csv`: original POWER files (15 header lines, then daily values).
+- `indices/oni.ascii.txt`: Oceanic Niño Index of the NOAA Climate Prediction
+  Center, <https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt>.
+- `indices/ersst.v5.pdo.dat`: Pacific Decadal Oscillation index of NOAA NCEI,
+  based on ERSST v5,
+  <https://www.ncei.noaa.gov/pub/data/cmb/ersst/v5/index/ersst.v5.pdo.dat>.
+  Both were downloaded on 2026-12-23. NOAA revises past values.
 - `map/countries.geojson`: outlines of Ecuador, Colombia and Peru, from the
   country layer distributed with QGIS, derived from Natural Earth (public domain)
   (`world_map.gpkg`). Used only to draw the map.

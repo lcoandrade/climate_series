@@ -87,7 +87,7 @@ def monthly_means(cfg) -> tuple[list[str], np.ndarray]:
 
 
 def simulate(x, noise, best, simulations, rng, batch=100):
-    """Ratios of simulated noise, (simulation, harmonic, series), with the observed cross-correlation."""
+    """Anomalies of simulated noise, (time, simulation, series), with the observed cross-correlation."""
     n, m = x.shape
     factors = [np.linalg.cholesky(toeplitz(arfima_acf(n, *noise.parameters[b]))) for b in best]
     white = np.column_stack([solve_triangular(f, x[:, j], lower=True) for j, f in enumerate(factors)])
@@ -96,8 +96,14 @@ def simulate(x, noise, best, simulations, rng, batch=100):
         size = min(batch, simulations - start)
         e = rng.normal(size=(n, size, m)) @ mix.T
         y = np.stack([factors[j] @ e[:, :, j] for j in range(m)], axis=2).reshape(n, -1)
-        ratio, _ = noise.fit(periodogram(anomalies(y)))
-        yield ratio.reshape(-1, size, m).transpose(1, 0, 2)
+        yield anomalies(y).reshape(n, size, m)
+
+
+def simulate_ratios(x, noise, best, simulations, rng):
+    """Periodogram ratios of simulated noise, (simulation, harmonic, series)."""
+    for y in simulate(x, noise, best, simulations, rng):
+        ratio, _ = noise.fit(periodogram(y.reshape(len(y), -1)))
+        yield ratio.reshape(-1, *y.shape[1:]).transpose(1, 0, 2)
 
 
 def p_value(simulated: np.ndarray, observed: np.ndarray) -> np.ndarray:
@@ -118,7 +124,7 @@ def run(names, means, simulations=5000, seed=42):
     for model, d_values in MODELS.items():
         noise = Noise(n, d_values)
         ratio, best = noise.fit(p)
-        sims = np.concatenate(list(simulate(x, noise, best, simulations, np.random.default_rng(seed))))
+        sims = np.concatenate(list(simulate_ratios(x, noise, best, simulations, np.random.default_rng(seed))))
         local = p_value(sims, ratio)
         largest = p_value(sims[:, long].max(axis=1)[:, None], ratio)      # any interannual period
         # number of cells above their own 95% level, for each period
