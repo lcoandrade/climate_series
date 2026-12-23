@@ -50,6 +50,7 @@ This repository also holds the data and configuration of the article
 │   └── cli.py               # command line interface
 ├── scripts/
 │   ├── article_figures.py   # summary figures of the article
+│   ├── fft_red_noise.py     # test of the FFT peaks against red noise
 │   └── station_comparison/  # comparison with INAMHI, GHCN-M and NOAA stations
 ├── tests/
 ├── results/                 # outputs (generated, not versioned)
@@ -101,6 +102,14 @@ Results are written to `results/paper/T2M/`:
 | `figures/<city>/<city>_fft.pdf` | Fourier spectrum |
 
 The map is written to `results/paper/map.pdf`.
+
+The largest FFT periods are not necessarily oscillations, since red noise also
+has large magnitudes at long periods. They are tested against AR(1) and
+ARFIMA(1, d, 0) noise, in a few seconds, by
+
+```bash
+uv run python scripts/fft_red_noise.py       # writes fft_*.csv to results/paper/article/
+```
 
 Trend columns of `report.csv`, in °C per decade for temperature:
 
