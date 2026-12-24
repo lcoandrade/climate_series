@@ -1,9 +1,10 @@
 """Summary figures of the revised article: memory, trends and station comparison.
 
-    uv run python scripts/article_figures.py [--report FILE] [--stations FILE] [--output DIR]
+    uv run python scripts/article_figures.py [--report FILE] [--stations DIR] [--output DIR]
 
 Needs report.csv, written by "make run". The station figure is drawn only if
-inamhi_vs_power.csv exists (see scripts/station_comparison/README.md).
+inamhi_vs_power.csv, inamhi_extended.csv and inamhi_extended_annual.csv exist
+(see scripts/station_comparison/README.md).
 """
 import argparse
 import warnings
@@ -82,11 +83,14 @@ def trend_figure(report: pd.DataFrame, path: Path) -> None:
     fig.savefig(path, dpi=300)
 
 
-def station_figure(table: pd.DataFrame, path: Path) -> None:
-    fig, axs = plt.subplots(1, 2, figsize=(6.9, 3.5))
-    panels = (("tr", "(a) Trend 1994–2013", "°C per decade"), ("d02", "(b) Change in 2002 (1996–2007)", "°C"))
-    for ax, (key, title, unit) in zip(axs, panels):
-        d = table.dropna(subset=[f"{key}_e"])
+def station_figure(table: pd.DataFrame, extended: pd.DataFrame, annual: pd.DataFrame, path: Path) -> None:
+    fig, axs = plt.subplots(2, 2, figsize=(6.9, 6.7))
+    axs = axs.ravel()
+    panels = ((table, "tr", "(a) Trend 1994–2013", "°C per decade"),
+              (extended, "tr21", "(b) Trend 1994–2021", "°C per decade"),
+              (table, "d02", "(c) Change around 2002", "°C"))
+    for ax, (data, key, title, unit) in zip(axs, panels):
+        d = data.dropna(subset=[f"{key}_e"])
         x, y, s = d[f"{key}_e"], d[f"{key}_p"], d[f"{key}_dif_pv"] < 0.05
         low, high = min(x.min(), y.min()) - 0.1, max(x.max(), y.max()) + 0.1
         ax.plot([low, high], [low, high], color="0.5", lw=0.8, ls="--")
@@ -100,6 +104,13 @@ def station_figure(table: pd.DataFrame, path: Path) -> None:
         ax.set(xlabel=f"INAMHI station ({unit})", ylabel=f"POWER cell ({unit})",
                xlim=(low, high), ylim=(low, high), aspect="equal")
     axs[0].legend(frameon=False, fontsize=7, loc="lower right")
+    ax = axs[3]
+    ax.axhline(0, color="0.85", lw=0.7, zorder=0)
+    ax.plot(annual.index, annual.power, color="#D55E00", lw=1.6, marker="s", ms=3.5, label="POWER")
+    ax.plot(annual.index, annual.station, color="#0072B2", lw=1.6, marker="o", ms=3.5, label="INAMHI stations")
+    ax.set_title(f"(d) Annual mean, {len(extended)} stations", loc="left", fontsize=8.5)
+    ax.set(xlabel="Year", ylabel="Anomaly (°C)", ylim=(-1.05, 0.95), box_aspect=1)
+    ax.legend(frameon=False, fontsize=7, loc="lower right")
     fig.tight_layout()
     fig.savefig(path, dpi=300)
 
@@ -107,7 +118,8 @@ def station_figure(table: pd.DataFrame, path: Path) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--report", type=Path, default=CONFIG.output_dir / "T2M/report.csv")
-    ap.add_argument("--stations", type=Path, default=ROOT / "data/station_comparison/inamhi_vs_power.csv")
+    ap.add_argument("--stations", type=Path, default=ROOT / "data/station_comparison",
+                    help="folder with the outputs of the station comparison")
     ap.add_argument("--output", type=Path, default=CONFIG.output_dir / "article")
     args = ap.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -115,8 +127,10 @@ if __name__ == "__main__":
                          "axes.linewidth": 0.7})
     report = pd.read_csv(args.report).drop_duplicates("grid_cell").set_index("station")
     trend_figure(report, args.output / "trends.png")
-    if args.stations.exists():
-        station_figure(pd.read_csv(args.stations), args.output / "stations.png")
+    tables = [args.stations / f for f in ("inamhi_vs_power.csv", "inamhi_extended.csv", "inamhi_extended_annual.csv")]
+    if all(t.exists() for t in tables):
+        station_figure(pd.read_csv(tables[0]), pd.read_csv(tables[1]), pd.read_csv(tables[2], index_col="year"),
+                       args.output / "stations.png")
     with Pool() as pool:
         levels = pd.concat(pool.map(memory_by_level, report.index, chunksize=1))
     levels.to_csv(args.output / "memory_by_level.csv", index=False)
