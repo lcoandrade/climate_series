@@ -1,10 +1,11 @@
 """Monthly mean temperature (maximum, minimum, mean) from the INAMHI meteorological yearbooks.
 
-    uv run python scripts/station_comparison/extract_inamhi_yearbooks.py pdf_dir output_dir
+    uv run python scripts/station_comparison/extract_inamhi_yearbooks.py pdf_dir [output_dir]
 
-Outputs:
+Outputs, in data/raw/inamhi_yearbooks/ by default:
   inamhi_monthly.csv       code, station, year, month, tmax, tmin, tmean
-  inamhi_coordinates.csv   code, latitude, longitude (yearbooks of 2005, 2002 and 1998, in this order)
+  inamhi_coordinates.csv   code, latitude, longitude, elevation (yearbooks of 2011, 2005, 2002 and 1998, in
+                           this order; the older ones have wrong longitudes for Inguincho and El Labrado)
 
 Requires pdftotext (poppler). The PDF files must be named YYYY.pdf and come from
 https://servicios.inamhi.gob.ec/anuarios-metereologicos/
@@ -15,6 +16,7 @@ import re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pandas as pd
+from common import YEARBOOKS
 
 MONTHS = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
          "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"]
@@ -50,9 +52,9 @@ def coordinates(texts):
     for text in texts:
         for l in text.split("\n"):
             m = COORDINATES.match(l)
-            if m and m[1] not in found:
+            if m and (code := normalize(m[1])) not in found:
                 d = [int(m[i]) for i in (2, 3, 4, 6, 7, 8)]
-                found[m[1]] = ((d[0] + d[1] / 60 + d[2] / 3600) * (1 if m[5] == "N" else -1),
+                found[code] = ((d[0] + d[1] / 60 + d[2] / 3600) * (1 if m[5] == "N" else -1),
                                -(d[3] + d[4] / 60 + d[5] / 3600), int(m[9]))
     return pd.DataFrame([(c, *xy) for c, xy in found.items()], columns=["code", "latitude", "longitude", "elevation"])
 
@@ -87,8 +89,8 @@ if __name__ == "__main__":
     with ThreadPoolExecutor() as ex:
         d = pd.DataFrame(sum(ex.map(extract, sorted(Path(sys.argv[1]).glob("*.pdf"))), []))
     d["code"] = d.code.map(normalize)
-    out = Path(sys.argv[2])
+    out = Path(sys.argv[2]) if len(sys.argv) > 2 else YEARBOOKS
     out.mkdir(parents=True, exist_ok=True)
     d.to_csv(out / "inamhi_monthly.csv", index=False)
-    lists = [Path(sys.argv[1]) / f"{y}.pdf" for y in (2005, 2002, 1998)]
-    coordinates(pdf_text(p) for p in lists if p.exists()).to_csv(out / "inamhi_coordinates.csv", index=False)
+    lists = [Path(sys.argv[1]) / f"{y}.pdf" for y in (2011, 2005, 2002, 1998)]
+    coordinates(pdf_text(p) for p in lists if p.exists()).round(4).to_csv(out / "inamhi_coordinates.csv", index=False)

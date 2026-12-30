@@ -1,15 +1,13 @@
 """Extension of the INAMHI comparison to 2021 with the daily means of the conventional stations.
 
-    uv run --group stations python scripts/station_comparison/compare_inamhi_daily.py daily_file data_dir
+    uv run --group stations python scripts/station_comparison/compare_inamhi_daily.py data_dir
 
-``daily_file`` is the text file of daily series of the conventional stations
-that INAMHI provides on request (2000 to 2022). It is not in this repository
-and must be requested from INAMHI. Its mean temperature is the mean of three
-observations. Reads also inamhi_monthly.csv from ``data_dir``, written by
-extract_inamhi_yearbooks.py.
+Reads the daily data of the conventional stations, 2000 to 2022, prepared by
+prepare_inamhi_daily.py in data/raw/inamhi_daily/, and the yearbooks in
+data/raw/inamhi_yearbooks/. The daily data are not in this repository and
+must be requested from INAMHI.
 
-Values more than 7 degC away from the median of the calendar month at the
-station are discarded, and months need at least 20 daily values. The series of
+Months need at least 20 daily values. The series of
 each station joins the yearbooks, for 1994-1999, to the daily data, from 2000
 onwards. The program prints how well both sources agree in 2000-2013.
 
@@ -26,68 +24,39 @@ station minus POWER, and _pv is the p-value, not corrected for multiple testing:
   enso13, enso21  the same trends with the ONI as an additional predictor
   d02           change in January 2002, within 1996-2007 (degC)
 """
-import re
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
-from common import fit, monthly_index, power_daily
+from common import DAILY, YEARBOOKS, fit, monthly_index, power_daily
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from climate_indices import read_oni  # noqa: E402
 from enso_inamhi import REGION_LAG, region  # noqa: E402
 
-TEMPERATURE = "Temperatura Media Diaria"
-MAX_DEVIATION = 7      # degC
 MIN_DAYS = 20
 MONTHS = pd.date_range("1994-01-01", "2021-12-01", freq="MS")
 ESTIMATES = {"tr13": (1994, 2013, None), "tr21": (1994, 2021, None), "d02": (1996, 2007, 2002)}
 # Stations with another code in the yearbooks
 YEARBOOK_CODES = {"MA2T": "M1094", "MA2U": "M1095", "MB93": "M1219", "MA54": "M1124", "MB91": "M1217",
                   "MB82": "M1208", "MB81": "M1207", "MA37": "M1107", "MA14": "M1040", "MA10": "M1036"}
-LONGITUDES = {"M1124": -77.924}     # wrong in the file
 
 
-def degrees(text: str) -> float:
-    d, m, s = (float(x) for x in re.findall(r"[\d.]+", text))
-    return (d + m / 60 + s / 3600) * (-1 if re.search("[SW]", text) else 1)
-
-
-def read_daily(lines) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Daily mean temperature (code, date, value) and table of stations. The columns of the days come from the header."""
-    code = title = ends = None
-    values, sites = [], {}
-    for line in lines:
-        line = line.rstrip("\r\n")
-        if re.search(r"\d\d/\d\d/\d{4}\s*$", line):
-            title = line.strip()
-        elif m := re.match(r"NOMBRE:\s+(.*?)\s+CODIGO:\s+(\S+)", line):
-            name, code = m.groups()
-        elif m := re.match(r"PERIODO: .*LATITUD: (.*?)\s+LONGITUD: (.*?)\s*ELEVACION:\s*([\d.]+)", line):
-            sites[code] = (name, degrees(m[1]), LONGITUDES.get(code, degrees(m[2])), float(m[3]))
-        elif line.startswith("ANIO DIA"):
-            ends = [m.end() for m in re.finditer(r"\b\d+\b", line)][:31]
-        elif title and title.startswith(TEMPERATURE) and (m := re.match(r"(\d{4})\s+(\d{1,2})\s", line)):
-            for day, end in enumerate(ends, 1):
-                if text := line[max(8, end - 8):end + 1].strip():
-                    values.append((code, int(m[1]), int(m[2]), day, text))
-    d = pd.DataFrame(values, columns=["code", "year", "month", "day", "value"])
-    d["value"] = pd.to_numeric(d.value, errors="coerce")
-    d["date"] = pd.to_datetime(d[["year", "month", "day"]], errors="coerce")
-    d = d.dropna(subset=["date", "value"]).drop_duplicates(["code", "date"])
-    stations = pd.DataFrame.from_dict(sites, orient="index", columns=["station", "latitude", "longitude", "elevation"])
-    return d[["code", "date", "value"]], stations
+def load_daily(folder: Path = DAILY) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Daily means (code, date, tmean) and table of stations written by prepare_inamhi_daily.py."""
+    if not (folder / "daily_mean.csv").exists():
+        sys.exit(f"{folder / 'daily_mean.csv'} not found. The daily data must be requested from INAMHI and "
+                 "prepared with prepare_inamhi_daily.py (see scripts/station_comparison/README.md).")
+    return (pd.read_csv(folder / "daily_mean.csv", parse_dates=["date"]),
+            pd.read_csv(folder / "stations.csv").set_index("code"))
 
 
 def monthly_means(daily: pd.DataFrame) -> pd.DataFrame:
-    """Monthly means, one column per station, without the gross errors and the months with few days."""
-    month = daily.date.dt.month
-    deviation = (daily.value - daily.groupby(["code", month]).value.transform("median")).abs()
-    print("daily values discarded:", (deviation > MAX_DEVIATION).sum())
-    table = daily[deviation <= MAX_DEVIATION].pivot(index="date", columns="code", values="value").resample("MS")
+    """Monthly means, one column per station, without the months with few days."""
+    table = daily.pivot(index="date", columns="code", values="tmean").resample("MS")
     return table.mean().where(table.count() >= MIN_DAYS)
 
 
@@ -171,10 +140,10 @@ def summary(table: pd.DataFrame) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[2])
-    with open(sys.argv[1], encoding="latin-1") as file:
-        daily, stations = read_daily(file)
-    series = join(monthly_means(daily), yearbook_means(pd.read_csv(folder / "inamhi_monthly.csv")))
+    folder = Path(sys.argv[1])
+    folder.mkdir(parents=True, exist_ok=True)
+    daily, stations = load_daily()
+    series = join(monthly_means(daily), yearbook_means(pd.read_csv(YEARBOOKS / "inamhi_monthly.csv")))
     box = power_daily(slice(-5.5, 2), slice(-92, -74)).resample(time="MS").mean()
     power = pd.DataFrame({c: box.sel(lat=stations.latitude[c], lon=stations.longitude[c], method="nearest").to_series()
                           for c in series})

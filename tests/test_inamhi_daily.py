@@ -8,8 +8,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts/station_comparison")]
-from compare_inamhi_daily import (MONTHS, annual_means, compare, join, monthly_means, read_daily,  # noqa: E402
-                                  yearbook_means)
+from compare_inamhi_daily import MONTHS, annual_means, compare, join, monthly_means, yearbook_means  # noqa: E402
+from prepare_inamhi_daily import prepare, read_daily  # noqa: E402
 
 
 def test_reading_of_the_daily_file():
@@ -24,11 +24,19 @@ def test_reading_of_the_daily_file():
     assert stations.loc["M9999", ["latitude", "longitude", "elevation"]].tolist() == [-0.5, -78.25, 2500]
 
 
-def test_monthly_means_need_days_and_drop_gross_errors():
+def test_preparation_drops_gross_errors():
+    lines = ["NOMBRE:  TEST SITE        CODIGO:  M9999    ",
+             "PERIODO: 2000 - 2024 LATITUD: 0G 30' 0.00\" S     LONGITUD: 78G 15' 0.00\"W ELEVACION:       2500.00"]
+    lines = ["Temperatura Media Diaria de 3 Observaciones (°C)      22/04/2024", *lines,
+             "ANIO DIA" + "".join(f"{d:9d}" for d in range(1, 32)) + " Datos Mes",
+             "2001   1" + "".join(f"{99.0 if d == 4 else 12.0:9.1f}" for d in range(1, 32)) + "   31   31"]
+    daily, stations = prepare(lines)
+    assert len(daily) == 30 and (daily.tmean == 12).all() and stations.n_days.tolist() == [30]
+
+
+def test_monthly_means_need_days():
     dates = pd.date_range("2001-01-01", "2003-02-10")
-    daily = pd.DataFrame({"code": "M9999", "date": dates, "value": 12.0})
-    daily.loc[3, "value"] = 99
-    means = monthly_means(daily)["M9999"]
+    means = monthly_means(pd.DataFrame({"code": "M9999", "date": dates, "tmean": 12.0}))["M9999"]
     assert means["2001-01-01"] == 12 and np.isnan(means["2003-02-01"])
 
 

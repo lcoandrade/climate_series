@@ -32,6 +32,8 @@ This repository also holds the data and configuration of the article
 │   └── paper.yaml           # configuration of the article
 ├── data/
 │   ├── raw/                 # NASA POWER daily point files (input of the pipeline)
+│   │   ├── inamhi_yearbooks/  # monthly station means from the INAMHI yearbooks
+│   │   └── inamhi_daily/    # daily station means, NOT in the repository (see Data availability)
 │   ├── indices/             # ONI and PDO, from NOAA
 │   ├── map/                 # country outlines used by the map
 │   ├── stations.csv         # coordinates, grid cell and region of each file
@@ -56,7 +58,8 @@ This repository also holds the data and configuration of the article
 │   ├── hurst_short_memory.py  # test of the Hurst and DFA exponents against short memory
 │   ├── sensitivity_checks.py  # MSTL periods, FFT without trend, residuals, Amazonian moisture
 │   ├── trend_checks.py      # trends with a step in 2002, false positives of the tests
-│   └── station_comparison/  # comparison with INAMHI, GHCN-M and NOAA stations
+│   └── station_comparison/  # comparison with INAMHI, GHCN-M and NOAA stations, and
+│                            # the methods of the article on the INAMHI series
 ├── tests/
 ├── results/                 # outputs (generated, not versioned)
 ├── Makefile
@@ -64,6 +67,22 @@ This repository also holds the data and configuration of the article
 ├── uv.lock                  # exact versions of every package
 └── .python-version          # Python version used by uv
 ```
+
+## Data availability
+
+| Data | In this repository |
+|---|---|
+| NASA POWER, daily, 1984–2024 | Yes, `data/raw/*.csv` |
+| INAMHI yearbooks, monthly station means, 1994–2014 | Yes, `data/raw/inamhi_yearbooks/` |
+| INAMHI conventional stations, daily means, 2000–2022 | **No** |
+
+The daily station data were provided by INAMHI on request and are not
+redistributed here. They must be requested from
+[INAMHI](https://www.inamhi.gob.ec) and prepared with
+`scripts/station_comparison/prepare_inamhi_daily.py`, which writes them to
+`data/raw/inamhi_daily/`, a folder that git ignores. Only the extension of the
+station comparison to 2021 and the analysis of the long station series need
+them. See [the instructions](scripts/station_comparison/README.md).
 
 ## Installation
 

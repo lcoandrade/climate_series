@@ -3,7 +3,7 @@
     uv run python scripts/station_comparison/enso_inamhi.py data_dir [--simulations N]
 
 Reads inamhi_power_monthly.csv and inamhi_vs_power.csv, written by
-compare_inamhi.py, and the station elevations in inamhi_coordinates.csv. Both sources use the same months of 1994-2013. The monthly
+compare_inamhi.py, and the station elevations in data/raw/inamhi_yearbooks/. Both sources use the same months of 1994-2013. The monthly
 climatology and the linear trend are removed by regression from the
 temperature and from the Oceanic Nino Index (ONI), over the months available
 at each station. The ONI leads the temperature by 0 to 12 months.
@@ -42,6 +42,7 @@ from statsmodels.stats.multitest import multipletests
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from climate_indices import read_oni  # noqa: E402
+from common import YEARBOOKS  # noqa: E402
 from fft_red_noise import p_value  # noqa: E402
 
 LAGS = np.arange(13)
@@ -66,10 +67,10 @@ def cell_elevation(site: tuple[float, float]) -> float:
         return json.load(answer)["geometry"]["coordinates"][2]
 
 
-def surrogates(index: pd.Series, simulations: int, seed: int = 42) -> np.ndarray:
-    """Observed index in the first column, then phase-randomized series, for MONTHS and the 12 months before."""
-    n = len(MONTHS) + LAGS[-1]
-    observed = index.reindex(pd.period_range(MONTHS[0] - LAGS[-1], MONTHS[-1], freq="M")).to_numpy()
+def surrogates(index: pd.Series, simulations: int, seed: int = 42, months: pd.PeriodIndex = MONTHS) -> np.ndarray:
+    """Observed index in the first column, then phase-randomized series, for ``months`` and the 12 months before."""
+    n = len(months) + LAGS[-1]
+    observed = index.reindex(pd.period_range(months[0] - LAGS[-1], months[-1], freq="M")).to_numpy()
     values = index.to_numpy()[:len(index) // 2 * 2]
     spectrum = np.fft.rfft(values - values.mean())
     phases = np.random.default_rng(seed).uniform(0, 2 * np.pi, (simulations, len(spectrum)))
@@ -144,7 +145,7 @@ if __name__ == "__main__":
     pairs["month"] = pairs.month.dt.to_period("M")
     wide = {k: pairs.pivot(index="month", columns="code", values=k).reindex(MONTHS) for k in ("station", "power")}
     sites = pd.read_csv(args.data_dir / "inamhi_vs_power.csv").set_index("code").loc[wide["station"].columns]
-    elevation = pd.read_csv(args.data_dir / "inamhi_coordinates.csv").set_index("code").elevation.loc[sites.index]
+    elevation = pd.read_csv(YEARBOOKS / "inamhi_coordinates.csv").set_index("code").elevation.loc[sites.index]
     cells = args.data_dir / "power_elevation.csv"
     if not cells.exists():
         with ThreadPoolExecutor(4) as pool:

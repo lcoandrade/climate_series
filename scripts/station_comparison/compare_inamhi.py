@@ -2,8 +2,8 @@
 
     uv run --group stations python scripts/station_comparison/compare_inamhi.py data_dir
 
-Reads inamhi_monthly.csv and inamhi_coordinates.csv from ``data_dir`` and
-writes there inamhi_vs_power.csv, with one row per station. For each
+Reads the yearbooks in data/raw/inamhi_yearbooks/ and writes to ``data_dir``
+inamhi_vs_power.csv, with one row per station. For each
 estimate, _e is the station, _p is POWER in the same months, _dif is station
 minus POWER, and _pv is the p-value, not corrected for multiple testing:
 
@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import pandas as pd
-from common import fit, monthly_index, power_daily
+from common import YEARBOOKS, fit, monthly_index, power_daily
 
 from climate_series.stations import grid_cell
 
@@ -64,9 +64,10 @@ def summary(table: pd.DataFrame) -> pd.DataFrame:
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
+    folder.mkdir(parents=True, exist_ok=True)
     box = power_daily(slice(-5.5, 2), slice(-92, -74)).resample(time="MS").mean()
-    result, pairs = compare(pd.read_csv(folder / "inamhi_monthly.csv"),
-                            pd.read_csv(folder / "inamhi_coordinates.csv"), box)
+    result, pairs = compare(pd.read_csv(YEARBOOKS / "inamhi_monthly.csv"),
+                            pd.read_csv(YEARBOOKS / "inamhi_coordinates.csv"), box)
     pairs.round(3).to_csv(folder / "inamhi_power_monthly.csv", index=False)
     result.round(4).to_csv(folder / "inamhi_vs_power.csv", index=False)
     print("All stations\n", summary(result).to_string())

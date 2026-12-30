@@ -1,10 +1,15 @@
 """Functions shared by the comparisons of NASA POWER with station records."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
+RAW = Path(__file__).resolve().parents[2] / "data/raw"
+YEARBOOKS = RAW / "inamhi_yearbooks"     # monthly means of the yearbooks, in the repository
+DAILY = RAW / "inamhi_daily"             # written by prepare_inamhi_daily.py, ignored by git
 POWER_ZARR = "nasa-power/merra2/temporal/power_merra2_daily_temporal_lst.zarr"
 HAC_LAGS = 12
 

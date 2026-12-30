@@ -72,9 +72,14 @@ def fgn_acf(n: int, hurst: float) -> np.ndarray:
     return 0.5 * (np.abs(k + 1) ** h2 - 2 * k ** h2 + np.abs(k - 1) ** h2)
 
 
-def _gls(y: np.ndarray, X: np.ndarray, acf: np.ndarray) -> tuple[float, float, float]:
-    """REML log-likelihood, slope and standard error for a noise autocovariance."""
-    chol = cho_factor(toeplitz(acf), lower=True)
+def _gls(y: np.ndarray, X: np.ndarray, acf: np.ndarray,
+         at: np.ndarray | None = None) -> tuple[float, float, float]:
+    """REML log-likelihood, slope and standard error for a noise autocovariance.
+
+    ``at`` has the position in time of each value, for series with gaps. The
+    likelihood is still exact, because only the observed values enter it.
+    """
+    chol = cho_factor(toeplitz(acf) if at is None else acf[np.abs(np.subtract.outer(at, at))], lower=True)
     info = X.T @ cho_solve(chol, X)
     beta = np.linalg.solve(info, X.T @ cho_solve(chol, y))
     res = y - X @ beta
@@ -87,34 +92,38 @@ def _gls(y: np.ndarray, X: np.ndarray, acf: np.ndarray) -> tuple[float, float, f
 
 def gls_trend(y: np.ndarray, decades: np.ndarray, acf: Callable[..., np.ndarray],
               starts: list[list[list[float]]], bounds: list[tuple[float, float]],
-              covariates: Sequence[np.ndarray] = ()) -> dict:
+              covariates: Sequence[np.ndarray] = (), at: np.ndarray | None = None) -> dict:
     """Trend with correlated noise. The noise parameters are estimated by REML.
 
     ``starts`` has groups of starting points. The likelihood is maximized from
     the best point of each group, and the largest maximum is used.
-    ``covariates`` are other terms of the regression, such as steps.
+    ``covariates`` are other terms of the regression, such as steps. ``at`` has
+    the position in time of each value (integers from 0) if there are gaps.
     """
+    n = len(y) if at is None else int(at.max()) + 1
     X = np.column_stack([np.ones(len(y)), decades - decades.mean(), *covariates])
 
     def cost(q):
         try:
-            return -_gls(y, X, acf(len(y), *q))[0]
+            return -_gls(y, X, acf(n, *q), at)[0]
         except np.linalg.LinAlgError:
             return 1e10
 
     fits = [minimize(cost, min(group, key=cost), bounds=bounds, method="L-BFGS-B") for group in starts]
     params = min(fits, key=lambda f: f.fun).x
-    _, slope, se = _gls(y, X, acf(len(y), *params))
+    _, slope, se = _gls(y, X, acf(n, *params), at)
     return {"slope": slope, "se": se, "p": 2 * stats.norm.sf(abs(slope / se)), "params": params}
 
 
-def ar1_trend(y: np.ndarray, decades: np.ndarray) -> dict:
-    return gls_trend(y, decades, lambda n, phi: arfima_acf(n, phi, 0.0), [[[0.6]]], [(0.0, 0.99)])
+def ar1_trend(y: np.ndarray, decades: np.ndarray, covariates: Sequence[np.ndarray] = (),
+              at: np.ndarray | None = None) -> dict:
+    return gls_trend(y, decades, lambda n, phi: arfima_acf(n, phi, 0.0), [[[0.6]]], [(0.0, 0.99)], covariates, at)
 
 
-def arfima_trend(y: np.ndarray, decades: np.ndarray, covariates: Sequence[np.ndarray] = ()) -> dict:
+def arfima_trend(y: np.ndarray, decades: np.ndarray, covariates: Sequence[np.ndarray] = (),
+                 at: np.ndarray | None = None) -> dict:
     starts = [[[phi, d] for phi in (0.0, 0.3, 0.6, 0.8)] for d in (0.0, 0.25, D_MAX)]
-    return gls_trend(y, decades, arfima_acf, starts, [(-0.5, 0.98), (0.0, D_MAX)], covariates)
+    return gls_trend(y, decades, arfima_acf, starts, [(-0.5, 0.98), (0.0, D_MAX)], covariates, at)
 
 
 def fgn_trend(y: np.ndarray, decades: np.ndarray) -> dict:

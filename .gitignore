@@ -21,3 +21,7 @@ _to_delete/
 
 # Station records, not redistributed (see scripts/station_comparison/README.md)
 data/station_comparison/
+
+# Daily data provided by INAMHI on request, not redistributed
+# (written by scripts/station_comparison/prepare_inamhi_daily.py)
+data/raw/inamhi_daily/
