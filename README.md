@@ -53,6 +53,7 @@ This repository also holds the data and configuration of the article
 │   └── cli.py               # command line interface
 ├── scripts/
 │   ├── article_figures.py   # summary figures of the article
+│   ├── trend_noise_figure.py  # figure that explains the trend tests (simulated series)
 │   ├── fft_red_noise.py     # test of the FFT peaks against red noise
 │   ├── climate_indices.py   # lagged relation with ENSO (ONI) and the PDO
 │   ├── hurst_short_memory.py  # test of the Hurst and DFA exponents against short memory
