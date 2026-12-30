@@ -29,7 +29,8 @@ with this repository**. To repeat the analyses that need them:
    `data/raw/inamhi_daily/`. Who already has these two files only needs to
    copy the folder `inamhi_daily` into `data/raw/`.
 
-`compare_inamhi_daily.py` and `station_methods.py` need this folder. The other
+`compare_inamhi_daily.py`, `station_methods.py`, `station_figures.py` and
+`station_checks.py` need this folder. The other
 scripts do not.
 
 ## Scripts
@@ -41,6 +42,8 @@ scripts do not.
 | `compare_inamhi.py` | Yearbooks; POWER is read from the public NASA bucket | `inamhi_vs_power.csv` (paired comparison of trends and of the change in 2002), `inamhi_power_monthly.csv` |
 | `compare_inamhi_daily.py` | Prepared daily data and yearbooks | `inamhi_extended.csv` (trends of 1994–2021), `inamhi_extended_annual.csv` |
 | `station_methods.py` | Prepared daily data, yearbooks and `data/indices/oni.ascii.txt` | `methods_spectrum.csv`, `methods_trend.csv`, `methods_enso.csv`, `methods_memory.csv`, `methods_mstl.csv` (methods of the article on the long series) |
+| `station_figures.py` | Prepared daily data and the outputs of `compare_inamhi.py`, `compare_inamhi_daily.py` and `station_methods.py` | Figures of the article with the station data: map, availability, annual cycle, memory and MSTL trend components |
+| `station_checks.py` | Prepared daily data and yearbooks | Prints the false positives of the trend tests in series with the gaps of a station |
 | `enso_inamhi.py` | Outputs of `compare_inamhi.py`, `data/indices/oni.ascii.txt` and the elevation of the cells, from the POWER API | `enso_stations.csv`, `enso_regions.csv`, `enso_lags.csv` |
 | `convert_ghcnm.py` | Extracted `qcu` and `qcf` archives of [GHCN-M v4](https://www.ncei.noaa.gov/pub/data/ghcn/v4/) | `ghcnm_ecuador.csv` |
 | `compare_ghcnm.py` | The file above and `data/raw/puyo.csv` | `ghcnm_trends.csv` (trends of the long records) and the Puyo comparison |
@@ -60,6 +63,8 @@ uv run --group stations python scripts/station_comparison/compare_inamhi.py $D
 uv run --group stations python scripts/station_comparison/compare_inamhi_daily.py $D
 uv run --group stations python scripts/station_comparison/station_methods.py $D   # about 10 minutes on 4 cores
 uv run python scripts/station_comparison/enso_inamhi.py $D
+uv run --group stations python scripts/station_comparison/station_figures.py $D
+uv run --group stations python scripts/station_comparison/station_checks.py
 uv run python scripts/station_comparison/convert_ghcnm.py path/to/ghcnm $D
 uv run python scripts/station_comparison/compare_ghcnm.py $D
 uv run python scripts/station_comparison/download_noaa_hourly.py $D
